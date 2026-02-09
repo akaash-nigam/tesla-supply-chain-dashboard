@@ -20,11 +20,18 @@ export default function KPIDashboard() {
   // Per-project sparklines for latest KPIs
   const projectKPIs = projects.map((p) => {
     const data = kpiData.filter((k) => k.projectId === p.id)
-    return { project: p, data, latest: data[data.length - 1] }
+    return { project: p, data, latest: data.at(-1) }
   })
 
-  // Lead time trend across all projects
+  // Aggregate sparklines (avg across all projects per month)
   const months = [...new Set(kpiData.map((k) => k.month))].sort()
+  const avgSparkline = (field: keyof typeof kpiData[0]) =>
+    months.map((month) => {
+      const points = kpiData.filter((k) => k.month === month)
+      return points.length > 0
+        ? points.reduce((sum, k) => sum + Number(k[field]), 0) / points.length
+        : 0
+    })
   const leadTimeTrend = months.map((month) => {
     const row: Record<string, string | number> = { month }
     for (const p of projects) {
@@ -61,7 +68,7 @@ export default function KPIDashboard() {
           trend={-4.2}
           trendSuffix="%"
           invertTrend
-          sparklineData={projectKPIs[0].data.map((d) => d.leadTimeDays)}
+          sparklineData={avgSparkline('leadTimeDays')}
           sparklineColor="#3b82f6"
           subtitle="Target: 25 days"
         />
@@ -70,7 +77,7 @@ export default function KPIDashboard() {
           value={avgTurnover.toFixed(1)}
           icon={RefreshCw}
           trend={2.8}
-          sparklineData={projectKPIs[0].data.map((d) => d.inventoryTurnover)}
+          sparklineData={avgSparkline('inventoryTurnover')}
           sparklineColor="#22c55e"
           subtitle="Target: 7.0"
         />
@@ -79,7 +86,7 @@ export default function KPIDashboard() {
           value={formatPercentage(avgCostSavings)}
           icon={PiggyBank}
           trend={1.5}
-          sparklineData={projectKPIs[0].data.map((d) => d.costSavingsPercent)}
+          sparklineData={avgSparkline('costSavingsPercent')}
           sparklineColor="#f59e0b"
           subtitle="vs baseline"
         />
@@ -90,7 +97,7 @@ export default function KPIDashboard() {
           trend={-8.5}
           trendSuffix="%"
           invertTrend
-          sparklineData={projectKPIs[0].data.map((d) => d.defectRatePPM)}
+          sparklineData={avgSparkline('defectRatePPM')}
           sparklineColor="#ef4444"
           subtitle="Target: 500 PPM"
         />
@@ -99,7 +106,7 @@ export default function KPIDashboard() {
           value={formatPercentage(avgFillRate)}
           icon={Package}
           trend={1.2}
-          sparklineData={projectKPIs[0].data.map((d) => d.orderFillRate)}
+          sparklineData={avgSparkline('orderFillRate')}
           sparklineColor="#8b5cf6"
           subtitle="Target: 98%"
         />
@@ -108,7 +115,7 @@ export default function KPIDashboard() {
           value={formatPercentage(avgOTIF)}
           icon={Truck}
           trend={1.8}
-          sparklineData={projectKPIs[0].data.map((d) => d.supplierOTIF)}
+          sparklineData={avgSparkline('supplierOTIF')}
           sparklineColor="#ec4899"
           subtitle="Target: 95%"
         />

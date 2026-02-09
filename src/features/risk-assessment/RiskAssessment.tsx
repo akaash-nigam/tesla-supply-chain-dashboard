@@ -22,7 +22,7 @@ export default function RiskAssessment() {
   const [selectedProject, setSelectedProject] = useState<string>('all')
   const filteredRisks = selectedProject === 'all' ? risks : risks.filter((r) => r.projectId === selectedProject)
   const openRisks = filteredRisks.filter((r) => r.status !== 'resolved')
-  const criticalRisks = getCriticalRisks()
+  const criticalRisks = getCriticalRisks().filter((r) => selectedProject === 'all' || r.projectId === selectedProject)
   const mitigatingCount = filteredRisks.filter((r) => r.status === 'mitigating').length
 
   // Scatter data for risk matrix
@@ -118,7 +118,7 @@ export default function RiskAssessment() {
           <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
             <h3 className="mb-3 text-sm font-semibold text-text-secondary">Top 5 Risks</h3>
             <div className="space-y-2">
-              {openRisks
+              {[...openRisks]
                 .sort((a, b) => b.riskScore - a.riskScore)
                 .slice(0, 5)
                 .map((risk) => {
@@ -180,7 +180,7 @@ export default function RiskAssessment() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredRisks
+              {[...filteredRisks]
                 .sort((a, b) => b.riskScore - a.riskScore)
                 .map((risk) => {
                   const project = projects.find((p) => p.id === risk.projectId)
