@@ -22,7 +22,7 @@ export default function RiskHeatSummary({ risks }: { risks: Risk[] }) {
   const likelihoodLabels = ['Rare', 'Unlikely', 'Possible', 'Likely', 'Very Likely']
 
   return (
-    <div className="flex h-72 flex-col">
+    <div className="flex h-72 flex-col" role="img" aria-label="Risk heat map showing severity versus likelihood distribution">
       <div className="flex flex-1 gap-1">
         {/* Y-axis labels */}
         <div className="flex flex-col justify-between pr-2 pt-0 pb-6">

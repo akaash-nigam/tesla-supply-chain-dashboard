@@ -1,30 +1,55 @@
 import { NavLink } from 'react-router-dom'
 import { navigation } from '@/config/navigation'
-import { ChevronLeft, ChevronRight, Zap } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-export default function Sidebar() {
+interface SidebarProps {
+  mobileOpen: boolean
+  onMobileClose: () => void
+}
+
+export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
 
-  return (
-    <aside
-      className={cn(
-        'flex flex-col border-r border-border-subtle bg-background-secondary transition-all duration-300',
-        collapsed ? 'w-16' : 'w-64'
-      )}
-    >
+  const handleToggle = useCallback(() => {
+    setCollapsed((prev) => !prev)
+  }, [])
+
+  // Close mobile nav on escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onMobileClose()
+    }
+    if (mobileOpen) {
+      document.addEventListener('keydown', handleEscape)
+      return () => document.removeEventListener('keydown', handleEscape)
+    }
+  }, [mobileOpen, onMobileClose])
+
+  const sidebarContent = (
+    <>
       {/* Logo */}
-      <div className="flex h-16 items-center gap-3 border-b border-border-subtle px-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent">
-          <Zap className="h-4 w-4 text-white" />
-        </div>
-        {!collapsed && (
-          <div className="overflow-hidden">
-            <h1 className="text-sm font-semibold tracking-tight text-text-primary">Tesla SCM</h1>
-            <p className="text-[10px] text-text-muted">Supply Chain Dashboard</p>
+      <div className="flex h-16 items-center justify-between border-b border-border-subtle px-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent">
+            <Zap className="h-4 w-4 text-white" />
           </div>
-        )}
+          {!collapsed && (
+            <div className="overflow-hidden">
+              <h1 className="text-sm font-semibold tracking-tight text-text-primary">Tesla SCM</h1>
+              <p className="text-[10px] text-text-muted">Supply Chain Dashboard</p>
+            </div>
+          )}
+        </div>
+        {/* Mobile close button */}
+        <button
+          onClick={onMobileClose}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-background-hover hover:text-text-primary md:hidden"
+          aria-label="Close navigation menu"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
       {/* Navigation */}
@@ -34,6 +59,9 @@ export default function Sidebar() {
             key={item.path}
             to={item.path}
             end={item.path === '/'}
+            onClick={onMobileClose}
+            title={collapsed ? item.name : undefined}
+            aria-label={collapsed ? item.name : undefined}
             className={({ isActive }) =>
               cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
@@ -49,15 +77,49 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Collapse toggle */}
-      <div className="border-t border-border-subtle p-2">
+      {/* Collapse toggle - desktop only */}
+      <div className="hidden border-t border-border-subtle p-2 md:block">
         <button
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={handleToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className="flex w-full items-center justify-center rounded-lg p-2 text-text-muted transition-colors hover:bg-background-hover hover:text-text-primary"
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
       </div>
-    </aside>
+    </>
+  )
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside
+        className={cn(
+          'hidden flex-col border-r border-border-subtle bg-background-secondary transition-all duration-300 md:flex',
+          collapsed ? 'w-16' : 'w-64'
+        )}
+      >
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile overlay backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
+          onClick={onMobileClose}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile drawer */}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-background-secondary transition-transform duration-300 md:hidden',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        )}
+      >
+        {sidebarContent}
+      </aside>
+    </>
   )
 }

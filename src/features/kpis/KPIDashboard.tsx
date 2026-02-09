@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { projects, getProjectColor } from '@/data/projects'
 import { kpiData, getAverageKPI } from '@/data/kpis'
 import { formatPercentage, formatMonth } from '@/lib/formatters'
@@ -8,54 +9,76 @@ import {
   BarChart, Bar, Cell, ReferenceLine, LineChart, Line,
 } from 'recharts'
 import { chartTheme } from '@/config/chartTheme'
+import ScrollableTable from '@/components/shared/ScrollableTable'
 
 export default function KPIDashboard() {
-  const avgLeadTime = getAverageKPI('leadTimeDays')
-  const avgTurnover = getAverageKPI('inventoryTurnover')
-  const avgCostSavings = getAverageKPI('costSavingsPercent')
-  const avgDefectRate = getAverageKPI('defectRatePPM')
-  const avgFillRate = getAverageKPI('orderFillRate')
-  const avgOTIF = getAverageKPI('supplierOTIF')
+  const avgLeadTime = useMemo(() => getAverageKPI('leadTimeDays'), [])
+  const avgTurnover = useMemo(() => getAverageKPI('inventoryTurnover'), [])
+  const avgCostSavings = useMemo(() => getAverageKPI('costSavingsPercent'), [])
+  const avgDefectRate = useMemo(() => getAverageKPI('defectRatePPM'), [])
+  const avgFillRate = useMemo(() => getAverageKPI('orderFillRate'), [])
+  const avgOTIF = useMemo(() => getAverageKPI('supplierOTIF'), [])
+
+  const months = useMemo(() => [...new Set(kpiData.map((k) => k.month))].sort(), [])
 
   // Per-project sparklines for latest KPIs
-  const projectKPIs = projects.map((p) => {
-    const data = kpiData.filter((k) => k.projectId === p.id)
-    return { project: p, data, latest: data.at(-1) }
-  })
+  const projectKPIs = useMemo(
+    () =>
+      projects.map((p) => {
+        const data = kpiData.filter((k) => k.projectId === p.id)
+        return { project: p, data, latest: data.at(-1) }
+      }),
+    []
+  )
 
   // Aggregate sparklines (avg across all projects per month)
-  const months = [...new Set(kpiData.map((k) => k.month))].sort()
-  const avgSparkline = (field: keyof typeof kpiData[0]) =>
-    months.map((month) => {
-      const points = kpiData.filter((k) => k.month === month)
-      return points.length > 0
-        ? points.reduce((sum, k) => sum + Number(k[field]), 0) / points.length
-        : 0
-    })
-  const leadTimeTrend = months.map((month) => {
-    const row: Record<string, string | number> = { month }
-    for (const p of projects) {
-      const point = kpiData.find((k) => k.month === month && k.projectId === p.id)
-      if (point) row[p.shortName] = point.leadTimeDays
-    }
-    return row
-  })
+  const avgSparkline = useMemo(
+    () => (field: keyof typeof kpiData[0]) =>
+      months.map((month) => {
+        const points = kpiData.filter((k) => k.month === month)
+        return points.length > 0
+          ? points.reduce((sum, k) => sum + Number(k[field]), 0) / points.length
+          : 0
+      }),
+    [months]
+  )
 
-  const defectTrend = months.map((month) => {
-    const row: Record<string, string | number> = { month }
-    for (const p of projects) {
-      const point = kpiData.find((k) => k.month === month && k.projectId === p.id)
-      if (point) row[p.shortName] = point.defectRatePPM
-    }
-    return row
-  })
+  const leadTimeTrend = useMemo(
+    () =>
+      months.map((month) => {
+        const row: Record<string, string | number> = { month }
+        for (const p of projects) {
+          const point = kpiData.find((k) => k.month === month && k.projectId === p.id)
+          if (point) row[p.shortName] = point.leadTimeDays
+        }
+        return row
+      }),
+    [months]
+  )
+
+  const defectTrend = useMemo(
+    () =>
+      months.map((month) => {
+        const row: Record<string, string | number> = { month }
+        for (const p of projects) {
+          const point = kpiData.find((k) => k.month === month && k.projectId === p.id)
+          if (point) row[p.shortName] = point.defectRatePPM
+        }
+        return row
+      }),
+    [months]
+  )
 
   // Inventory turnover by project (latest)
-  const turnoverData = projectKPIs.map(({ project, latest }) => ({
-    name: project.shortName,
-    value: latest?.inventoryTurnover ?? 0,
-    color: getProjectColor(project.id),
-  }))
+  const turnoverData = useMemo(
+    () =>
+      projectKPIs.map(({ project, latest }) => ({
+        name: project.shortName,
+        value: latest?.inventoryTurnover ?? 0,
+        color: getProjectColor(project.id),
+      })),
+    [projectKPIs]
+  )
 
   return (
     <div className="space-y-6">
@@ -125,7 +148,7 @@ export default function KPIDashboard() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Lead Time Trend (Days)</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Lead time trend area chart in days">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={leadTimeTrend}>
                 <defs>
@@ -153,7 +176,7 @@ export default function KPIDashboard() {
         {/* Inventory Turnover */}
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Inventory Turnover by Project</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Inventory turnover by project bar chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={turnoverData}>
                 <CartesianGrid stroke={chartTheme.grid.stroke} strokeDasharray={chartTheme.grid.strokeDasharray} />
@@ -175,7 +198,7 @@ export default function KPIDashboard() {
       {/* Defect Rate Trend */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">Defect Rate Trend (PPM)</h3>
-        <div className="h-72">
+        <div className="h-72" role="img" aria-label="Defect rate trend line chart in parts per million">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={defectTrend}>
               <CartesianGrid stroke={chartTheme.grid.stroke} strokeDasharray={chartTheme.grid.strokeDasharray} />
@@ -195,7 +218,7 @@ export default function KPIDashboard() {
       {/* KPI Summary Table */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">KPI Summary by Project (Latest Month)</h3>
-        <div className="overflow-x-auto">
+        <ScrollableTable>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/5">
@@ -227,7 +250,7 @@ export default function KPIDashboard() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </div>
     </div>
   )

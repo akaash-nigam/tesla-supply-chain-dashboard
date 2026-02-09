@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import { projects, getProjectColor } from '@/data/projects'
 import { getAllBudgetSummaries, budgetEntries, getMonthlySpendByProject } from '@/data/budgets'
 import { formatCurrency, formatPercentage, formatMonth } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
+import ScrollableTable from '@/components/shared/ScrollableTable'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   AreaChart, Area, PieChart, Pie, Cell,
@@ -9,12 +11,14 @@ import {
 import { chartTheme } from '@/config/chartTheme'
 
 export default function BudgetTracking() {
-  const summaries = getAllBudgetSummaries()
-  const totalBudget = summaries.reduce((s, b) => s + b.totalBudget, 0)
-  const totalSpent = summaries.reduce((s, b) => s + b.totalSpent, 0)
+  const summaries = useMemo(() => getAllBudgetSummaries(), [])
+  const { totalBudget, totalSpent } = useMemo(() => ({
+    totalBudget: summaries.reduce((s, b) => s + b.totalBudget, 0),
+    totalSpent: summaries.reduce((s, b) => s + b.totalSpent, 0),
+  }), [summaries])
 
   // Budget vs Actual per project
-  const budgetVsActual = summaries.map((s) => {
+  const budgetVsActual = useMemo(() => summaries.map((s) => {
     const project = projects.find((p) => p.id === s.projectId)
     return {
       name: project?.shortName ?? s.projectId,
@@ -22,19 +26,21 @@ export default function BudgetTracking() {
       Actual: s.totalSpent,
       color: getProjectColor(s.projectId),
     }
-  })
+  }), [summaries])
 
   // Monthly spend data
-  const monthlySpend = getMonthlySpendByProject()
+  const monthlySpend = useMemo(() => getMonthlySpendByProject(), [])
 
   // Category breakdown (aggregate)
-  const categoryTotals: Record<string, number> = {}
-  for (const entry of budgetEntries) {
-    categoryTotals[entry.category] = (categoryTotals[entry.category] || 0) + entry.actualSpend
-  }
-  const categoryData = Object.entries(categoryTotals)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, value], i) => ({ name, value, color: chartTheme.colors[i % chartTheme.colors.length] }))
+  const categoryData = useMemo(() => {
+    const categoryTotals: Record<string, number> = {}
+    for (const entry of budgetEntries) {
+      categoryTotals[entry.category] = (categoryTotals[entry.category] || 0) + entry.actualSpend
+    }
+    return Object.entries(categoryTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, value], i) => ({ name, value, color: chartTheme.colors[i % chartTheme.colors.length] }))
+  }, [])
 
   return (
     <div className="space-y-6">
@@ -68,7 +74,7 @@ export default function BudgetTracking() {
       </div>
 
       {/* Overall Summary */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-4 backdrop-blur-sm">
           <p className="text-xs text-text-muted">Total Budget</p>
           <p className="tabular-nums mt-1 text-2xl font-semibold text-text-primary">{formatCurrency(totalBudget)}</p>
@@ -87,7 +93,7 @@ export default function BudgetTracking() {
         {/* Budget vs Actual Bar Chart */}
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Budget vs Actual Spend</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Budget versus actual spend bar chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={budgetVsActual} barGap={4}>
                 <CartesianGrid stroke={chartTheme.grid.stroke} strokeDasharray={chartTheme.grid.strokeDasharray} />
@@ -105,7 +111,7 @@ export default function BudgetTracking() {
         {/* Budget Allocation Donut */}
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Spend by Category</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Spend by category donut chart">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -140,7 +146,7 @@ export default function BudgetTracking() {
       {/* Burn Rate Area Chart */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">Monthly Burn Rate by Project</h3>
-        <div className="h-72">
+        <div className="h-72" role="img" aria-label="Monthly burn rate by project area chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={monthlySpend}>
               <defs>
@@ -169,7 +175,7 @@ export default function BudgetTracking() {
       {/* Cost Breakdown Table */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">Cost Breakdown by Project & Category</h3>
-        <div className="overflow-x-auto">
+        <ScrollableTable>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/5">
@@ -202,7 +208,7 @@ export default function BudgetTracking() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </div>
     </div>
   )

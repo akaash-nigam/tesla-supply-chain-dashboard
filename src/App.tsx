@@ -1,23 +1,33 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import AppShell from '@/components/layout/AppShell'
-import ExecutiveOverview from '@/features/executive-overview/ExecutiveOverview'
-import ProjectStatus from '@/features/project-status/ProjectStatus'
-import BudgetTracking from '@/features/budget-tracking/BudgetTracking'
-import RiskAssessment from '@/features/risk-assessment/RiskAssessment'
-import SupplierPerformance from '@/features/supplier-performance/SupplierPerformance'
-import KPIDashboard from '@/features/kpis/KPIDashboard'
+
+const ExecutiveOverview = lazy(() => import('@/features/executive-overview/ExecutiveOverview'))
+const ProjectStatus = lazy(() => import('@/features/project-status/ProjectStatus'))
+const BudgetTracking = lazy(() => import('@/features/budget-tracking/BudgetTracking'))
+const RiskAssessment = lazy(() => import('@/features/risk-assessment/RiskAssessment'))
+const SupplierPerformance = lazy(() => import('@/features/supplier-performance/SupplierPerformance'))
+const KPIDashboard = lazy(() => import('@/features/kpis/KPIDashboard'))
+
+function PageLoader() {
+  return (
+    <div className="flex h-64 items-center justify-center">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-accent" />
+    </div>
+  )
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell />}>
-          <Route path="/" element={<ExecutiveOverview />} />
-          <Route path="/projects" element={<ProjectStatus />} />
-          <Route path="/budget" element={<BudgetTracking />} />
-          <Route path="/risks" element={<RiskAssessment />} />
-          <Route path="/suppliers" element={<SupplierPerformance />} />
-          <Route path="/kpis" element={<KPIDashboard />} />
+          <Route path="/" element={<Suspense fallback={<PageLoader />}><ExecutiveOverview /></Suspense>} />
+          <Route path="/projects" element={<Suspense fallback={<PageLoader />}><ProjectStatus /></Suspense>} />
+          <Route path="/budget" element={<Suspense fallback={<PageLoader />}><BudgetTracking /></Suspense>} />
+          <Route path="/risks" element={<Suspense fallback={<PageLoader />}><RiskAssessment /></Suspense>} />
+          <Route path="/suppliers" element={<Suspense fallback={<PageLoader />}><SupplierPerformance /></Suspense>} />
+          <Route path="/kpis" element={<Suspense fallback={<PageLoader />}><KPIDashboard /></Suspense>} />
         </Route>
       </Routes>
     </BrowserRouter>

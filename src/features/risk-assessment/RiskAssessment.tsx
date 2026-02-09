@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { risks, getCriticalRisks } from '@/data/risks'
 import { projects, getProjectColor } from '@/data/projects'
 import { cn } from '@/lib/utils'
@@ -10,6 +10,7 @@ import {
   ReferenceArea, Cell, BarChart, Bar,
 } from 'recharts'
 import { chartTheme } from '@/config/chartTheme'
+import ScrollableTable from '@/components/shared/ScrollableTable'
 
 const statusColors: Record<string, string> = {
   open: 'text-status-red bg-status-red/10',
@@ -20,37 +21,66 @@ const statusColors: Record<string, string> = {
 
 export default function RiskAssessment() {
   const [selectedProject, setSelectedProject] = useState<string>('all')
-  const filteredRisks = selectedProject === 'all' ? risks : risks.filter((r) => r.projectId === selectedProject)
-  const openRisks = filteredRisks.filter((r) => r.status !== 'resolved')
-  const criticalRisks = getCriticalRisks().filter((r) => selectedProject === 'all' || r.projectId === selectedProject)
-  const mitigatingCount = filteredRisks.filter((r) => r.status === 'mitigating').length
+
+  const handleSelectProject = useCallback((id: string) => {
+    setSelectedProject(id)
+  }, [])
+
+  const filteredRisks = useMemo(
+    () => (selectedProject === 'all' ? risks : risks.filter((r) => r.projectId === selectedProject)),
+    [selectedProject]
+  )
+  const openRisks = useMemo(() => filteredRisks.filter((r) => r.status !== 'resolved'), [filteredRisks])
+  const criticalRisks = useMemo(
+    () => getCriticalRisks().filter((r) => selectedProject === 'all' || r.projectId === selectedProject),
+    [selectedProject]
+  )
+  const mitigatingCount = useMemo(() => filteredRisks.filter((r) => r.status === 'mitigating').length, [filteredRisks])
 
   // Scatter data for risk matrix
-  const scatterData = openRisks.map((r) => ({
-    x: r.likelihood,
-    y: r.severity,
-    z: r.riskScore,
-    name: r.title,
-    project: r.projectId,
-    color: getProjectColor(r.projectId),
-  }))
+  const scatterData = useMemo(
+    () =>
+      openRisks.map((r) => ({
+        x: r.likelihood,
+        y: r.severity,
+        z: r.riskScore,
+        name: r.title,
+        project: r.projectId,
+        color: getProjectColor(r.projectId),
+      })),
+    [openRisks]
+  )
 
   // Category breakdown
-  const categoryCount: Record<string, number> = {}
-  for (const r of openRisks) {
-    categoryCount[r.category] = (categoryCount[r.category] || 0) + 1
-  }
-  const categoryData = Object.entries(categoryCount)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, count], i) => ({ name, count, fill: chartTheme.colors[i % chartTheme.colors.length] }))
+  const categoryData = useMemo(() => {
+    const categoryCount: Record<string, number> = {}
+    for (const r of openRisks) {
+      categoryCount[r.category] = (categoryCount[r.category] || 0) + 1
+    }
+    return Object.entries(categoryCount)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count], i) => ({ name, count, fill: chartTheme.colors[i % chartTheme.colors.length] }))
+  }, [openRisks])
+
+  // Sorted risks for table
+  const sortedRisks = useMemo(
+    () => [...filteredRisks].sort((a, b) => b.riskScore - a.riskScore),
+    [filteredRisks]
+  )
+
+  // Top 5 risks
+  const top5Risks = useMemo(
+    () => [...openRisks].sort((a, b) => b.riskScore - a.riskScore).slice(0, 5),
+    [openRisks]
+  )
 
   return (
     <div className="space-y-6">
       {/* Project filter tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        <button onClick={() => setSelectedProject('all')} className={cn('shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors', selectedProject === 'all' ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:bg-background-hover hover:text-text-secondary')}>All Projects</button>
+        <button onClick={() => handleSelectProject('all')} className={cn('shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors', selectedProject === 'all' ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:bg-background-hover hover:text-text-secondary')}>All Projects</button>
         {projects.map((p) => (
-          <button key={p.id} onClick={() => setSelectedProject(p.id)} className={cn('shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors', selectedProject === p.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:bg-background-hover hover:text-text-secondary')}>{p.shortName}</button>
+          <button key={p.id} onClick={() => handleSelectProject(p.id)} className={cn('shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors', selectedProject === p.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:bg-background-hover hover:text-text-secondary')}>{p.shortName}</button>
         ))}
       </div>
 
@@ -66,7 +96,7 @@ export default function RiskAssessment() {
         {/* Risk Matrix */}
         <div className="lg:col-span-2 rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Risk Matrix (Severity vs Likelihood)</h3>
-          <div className="h-80">
+          <div className="h-80" role="img" aria-label="Risk matrix scatter plot showing severity versus likelihood">
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 10, bottom: 20, left: 10 }}>
                 {/* Background zones */}
@@ -118,32 +148,29 @@ export default function RiskAssessment() {
           <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
             <h3 className="mb-3 text-sm font-semibold text-text-secondary">Top 5 Risks</h3>
             <div className="space-y-2">
-              {[...openRisks]
-                .sort((a, b) => b.riskScore - a.riskScore)
-                .slice(0, 5)
-                .map((risk) => {
-                  const project = projects.find((p) => p.id === risk.projectId)
-                  return (
-                    <div key={risk.id} className="rounded-lg border border-white/5 bg-background-tertiary/50 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-[11px] font-medium text-text-primary leading-tight">{risk.title}</p>
-                        <span className="tabular-nums shrink-0 rounded bg-status-red/10 px-1.5 py-0.5 text-[10px] font-bold text-status-red">
-                          {risk.riskScore}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] text-text-muted">{project?.shortName}</span>
-                        <span className="text-[9px] text-text-muted">{risk.category}</span>
-                      </div>
+              {top5Risks.map((risk) => {
+                const project = projects.find((p) => p.id === risk.projectId)
+                return (
+                  <div key={risk.id} className="rounded-lg border border-white/5 bg-background-tertiary/50 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[11px] font-medium text-text-primary leading-tight">{risk.title}</p>
+                      <span className="tabular-nums shrink-0 rounded bg-status-red/10 px-1.5 py-0.5 text-[10px] font-bold text-status-red">
+                        {risk.riskScore}
+                      </span>
                     </div>
-                  )
-                })}
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <span className="rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] text-text-muted">{project?.shortName}</span>
+                      <span className="text-[9px] text-text-muted">{risk.category}</span>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
           <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
             <h3 className="mb-3 text-sm font-semibold text-text-secondary">Risks by Category</h3>
-            <div className="h-40">
+            <div className="h-40" role="img" aria-label="Risks by category bar chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={categoryData} layout="vertical" margin={{ left: 60 }}>
                   <XAxis type="number" {...chartTheme.axis.tick} axisLine={chartTheme.axis.line} tickLine={false} />
@@ -163,7 +190,7 @@ export default function RiskAssessment() {
       {/* Risk Register Table */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">Risk Register</h3>
-        <div className="overflow-x-auto">
+        <ScrollableTable>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/5">
@@ -180,38 +207,36 @@ export default function RiskAssessment() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {[...filteredRisks]
-                .sort((a, b) => b.riskScore - a.riskScore)
-                .map((risk) => {
-                  const project = projects.find((p) => p.id === risk.projectId)
-                  return (
-                    <tr key={risk.id} className="transition-colors hover:bg-background-hover">
-                      <td className="tabular-nums py-2.5 text-text-muted">{risk.id}</td>
-                      <td className="max-w-[240px] truncate py-2.5 text-text-primary">{risk.title}</td>
-                      <td className="py-2.5 text-text-secondary">{project?.shortName}</td>
-                      <td className="py-2.5 text-text-secondary">{risk.category}</td>
-                      <td className="tabular-nums py-2.5 text-center text-text-secondary">{risk.severity}</td>
-                      <td className="tabular-nums py-2.5 text-center text-text-secondary">{risk.likelihood}</td>
-                      <td className="py-2.5 text-center">
-                        <span className={cn('tabular-nums rounded px-1.5 py-0.5 text-[10px] font-bold',
-                          risk.riskScore >= 15 ? 'bg-status-red/10 text-status-red' :
-                          risk.riskScore >= 10 ? 'bg-status-amber/10 text-status-amber' :
-                          'bg-status-green/10 text-status-green'
-                        )}>{risk.riskScore}</span>
-                      </td>
-                      <td className="py-2.5">
-                        <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-medium capitalize', statusColors[risk.status])}>
-                          {risk.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-text-secondary">{risk.owner.split(' ')[1]}</td>
-                      <td className="tabular-nums py-2.5 text-text-muted">{formatDate(risk.dateIdentified)}</td>
-                    </tr>
-                  )
-                })}
+              {sortedRisks.map((risk) => {
+                const project = projects.find((p) => p.id === risk.projectId)
+                return (
+                  <tr key={risk.id} className="transition-colors hover:bg-background-hover">
+                    <td className="tabular-nums py-2.5 text-text-muted">{risk.id}</td>
+                    <td className="max-w-[240px] truncate py-2.5 text-text-primary">{risk.title}</td>
+                    <td className="py-2.5 text-text-secondary">{project?.shortName}</td>
+                    <td className="py-2.5 text-text-secondary">{risk.category}</td>
+                    <td className="tabular-nums py-2.5 text-center text-text-secondary">{risk.severity}</td>
+                    <td className="tabular-nums py-2.5 text-center text-text-secondary">{risk.likelihood}</td>
+                    <td className="py-2.5 text-center">
+                      <span className={cn('tabular-nums rounded px-1.5 py-0.5 text-[10px] font-bold',
+                        risk.riskScore >= 15 ? 'bg-status-red/10 text-status-red' :
+                        risk.riskScore >= 10 ? 'bg-status-amber/10 text-status-amber' :
+                        'bg-status-green/10 text-status-green'
+                      )}>{risk.riskScore}</span>
+                    </td>
+                    <td className="py-2.5">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-medium capitalize', statusColors[risk.status])}>
+                        {risk.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 text-text-secondary">{risk.owner.split(' ')[1]}</td>
+                    <td className="tabular-nums py-2.5 text-text-muted">{formatDate(risk.dateIdentified)}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </div>
     </div>
   )

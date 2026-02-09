@@ -55,7 +55,7 @@ export default function MetricCard({
         </div>
 
         {chartData && chartData.length > 0 && (
-          <div className="h-12 w-20">
+          <div className="h-12 w-20" role="img" aria-label={`${title} trend sparkline`}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData}>
                 <defs>

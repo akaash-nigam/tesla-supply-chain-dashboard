@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import MetricCard from '@/components/shared/MetricCard'
 import { projects } from '@/data/projects'
 import { risks, getOpenRisksCount, getCriticalRisks } from '@/data/risks'
@@ -12,17 +13,23 @@ import RiskHeatSummary from './RiskHeatSummary'
 import AlertsFeed from './AlertsFeed'
 
 export default function ExecutiveOverview() {
-  const budgetSummaries = getAllBudgetSummaries()
-  const totalBudget = budgetSummaries.reduce((s, b) => s + b.totalBudget, 0)
-  const totalSpent = budgetSummaries.reduce((s, b) => s + b.totalSpent, 0)
-  const totalVariance = totalBudget - totalSpent
-  const variancePct = (totalVariance / totalBudget) * 100
+  const budgetSummaries = useMemo(() => getAllBudgetSummaries(), [])
+  const { totalBudget, totalSpent, variancePct } = useMemo(() => {
+    const totalBudget = budgetSummaries.reduce((s, b) => s + b.totalBudget, 0)
+    const totalSpent = budgetSummaries.reduce((s, b) => s + b.totalSpent, 0)
+    const totalVariance = totalBudget - totalSpent
+    const variancePct = (totalVariance / totalBudget) * 100
+    return { totalBudget, totalSpent, variancePct }
+  }, [budgetSummaries])
 
-  const openRisks = getOpenRisksCount()
-  const criticalRisks = getCriticalRisks()
-  const avgSupplierScore = Math.round(suppliers.reduce((s, sup) => s + sup.overallScore, 0) / suppliers.length)
+  const openRisks = useMemo(() => getOpenRisksCount(), [])
+  const criticalRisks = useMemo(() => getCriticalRisks(), [])
+  const avgSupplierScore = useMemo(
+    () => Math.round(suppliers.reduce((s, sup) => s + sup.overallScore, 0) / suppliers.length),
+    []
+  )
 
-  const monthlySpend = getMonthlySpendByProject()
+  const monthlySpend = useMemo(() => getMonthlySpendByProject(), [])
 
   return (
     <div className="space-y-6">

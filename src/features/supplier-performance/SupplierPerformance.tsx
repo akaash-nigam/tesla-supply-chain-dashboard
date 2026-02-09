@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { suppliers } from '@/data/suppliers'
 import { cn } from '@/lib/utils'
 import { formatPercentage, formatMonth } from '@/lib/formatters'
@@ -8,60 +8,71 @@ import {
   BarChart, Bar, Cell, ReferenceLine,
 } from 'recharts'
 import { chartTheme } from '@/config/chartTheme'
+import ScrollableTable from '@/components/shared/ScrollableTable'
 
 export default function SupplierPerformance() {
   const [selectedSuppliers, setSelectedSuppliers] = useState<string[]>(['sup-001', 'sup-003', 'sup-006'])
 
-  const toggleSupplier = (id: string) => {
+  const toggleSupplier = useCallback((id: string) => {
     setSelectedSuppliers((prev) =>
       prev.includes(id) ? prev.filter((s) => s !== id) : prev.length < 4 ? [...prev, id] : prev
     )
-  }
+  }, [])
 
   // Radar comparison data
-  const radarData = [
-    { metric: 'On-Time Delivery' },
-    { metric: 'Quality' },
-    { metric: 'Cost' },
-    { metric: 'Responsiveness' },
-    { metric: 'Reliability' },
-  ].map((d) => {
-    const result: Record<string, string | number> = { ...d }
-    for (const id of selectedSuppliers) {
-      const s = suppliers.find((sup) => sup.id === id)
-      if (!s) continue
-      const vals: Record<string, number> = {
-        'On-Time Delivery': s.onTimeDelivery,
-        Quality: s.qualityScore,
-        Cost: s.costCompetitiveness,
-        Responsiveness: s.responsiveness,
-        Reliability: 100 - s.defectRate * 20,
-      }
-      result[s.name] = vals[d.metric] ?? 0
-    }
-    return result
-  })
+  const radarData = useMemo(
+    () =>
+      [
+        { metric: 'On-Time Delivery' },
+        { metric: 'Quality' },
+        { metric: 'Cost' },
+        { metric: 'Responsiveness' },
+        { metric: 'Reliability' },
+      ].map((d) => {
+        const result: Record<string, string | number> = { ...d }
+        for (const id of selectedSuppliers) {
+          const s = suppliers.find((sup) => sup.id === id)
+          if (!s) continue
+          const vals: Record<string, number> = {
+            'On-Time Delivery': s.onTimeDelivery,
+            Quality: s.qualityScore,
+            Cost: s.costCompetitiveness,
+            Responsiveness: s.responsiveness,
+            Reliability: 100 - s.defectRate * 20,
+          }
+          result[s.name] = vals[d.metric] ?? 0
+        }
+        return result
+      }),
+    [selectedSuppliers]
+  )
 
   // Delivery trend data (merged monthly)
-  const months = suppliers[0].monthlyData.map((m) => m.month)
-  const deliveryTrend = months.map((month) => {
-    const row: Record<string, string | number> = { month }
-    for (const s of suppliers) {
-      const md = s.monthlyData.find((m) => m.month === month)
-      if (md) row[s.name] = md.onTimeDelivery
-    }
-    return row
-  })
+  const deliveryTrend = useMemo(() => {
+    const months = suppliers[0].monthlyData.map((m) => m.month)
+    return months.map((month) => {
+      const row: Record<string, string | number> = { month }
+      for (const s of suppliers) {
+        const md = s.monthlyData.find((m) => m.month === month)
+        if (md) row[s.name] = md.onTimeDelivery
+      }
+      return row
+    })
+  }, [])
 
   // Defect rate bar data
-  const defectData = [...suppliers]
-    .sort((a, b) => b.defectRate - a.defectRate)
-    .map((s) => ({
-      name: s.name.length > 15 ? s.name.substring(0, 15) + '...' : s.name,
-      fullName: s.name,
-      defectRate: s.defectRate,
-      fill: s.defectRate > 2 ? '#ef4444' : s.defectRate > 1 ? '#f59e0b' : '#22c55e',
-    }))
+  const defectData = useMemo(
+    () =>
+      [...suppliers]
+        .sort((a, b) => b.defectRate - a.defectRate)
+        .map((s) => ({
+          name: s.name.length > 15 ? s.name.substring(0, 15) + '...' : s.name,
+          fullName: s.name,
+          defectRate: s.defectRate,
+          fill: s.defectRate > 2 ? '#ef4444' : s.defectRate > 1 ? '#f59e0b' : '#22c55e',
+        })),
+    []
+  )
 
   return (
     <div className="space-y-6">
@@ -125,7 +136,7 @@ export default function SupplierPerformance() {
         {/* Radar Comparison */}
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Supplier Comparison</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Supplier comparison radar chart">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData}>
                 <PolarGrid stroke="#262626" />
@@ -156,7 +167,7 @@ export default function SupplierPerformance() {
         {/* Defect Rate Bar */}
         <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-text-secondary">Defect Rate by Supplier</h3>
-          <div className="h-72">
+          <div className="h-72" role="img" aria-label="Defect rate by supplier bar chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={defectData} layout="vertical" margin={{ left: 100 }}>
                 <CartesianGrid stroke={chartTheme.grid.stroke} strokeDasharray={chartTheme.grid.strokeDasharray} />
@@ -178,7 +189,7 @@ export default function SupplierPerformance() {
       {/* On-Time Delivery Trend */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">On-Time Delivery Trend</h3>
-        <div className="h-72">
+        <div className="h-72" role="img" aria-label="On-time delivery trend line chart">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={deliveryTrend}>
               <CartesianGrid stroke={chartTheme.grid.stroke} strokeDasharray={chartTheme.grid.strokeDasharray} />
@@ -202,7 +213,7 @@ export default function SupplierPerformance() {
       {/* Full Supplier Table */}
       <div className="rounded-xl border border-white/5 bg-background-secondary/80 p-5 backdrop-blur-sm">
         <h3 className="mb-4 text-sm font-semibold text-text-secondary">Supplier Data</h3>
-        <div className="overflow-x-auto">
+        <ScrollableTable>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/5">
@@ -247,7 +258,7 @@ export default function SupplierPerformance() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </div>
     </div>
   )

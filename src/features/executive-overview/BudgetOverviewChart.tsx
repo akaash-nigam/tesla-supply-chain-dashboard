@@ -9,7 +9,7 @@ interface BudgetOverviewChartProps {
 
 export default function BudgetOverviewChart({ data }: BudgetOverviewChartProps) {
   return (
-    <div className="h-72">
+    <div className="h-72" role="img" aria-label="Monthly spend by project area chart">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data}>
           <defs>
